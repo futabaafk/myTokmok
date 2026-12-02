@@ -44,6 +44,8 @@
     // Админ
     adminPending: () => request('GET', '/admin/pending'),
     adminSetStatus: (id, status, extra) => request('PATCH', '/admin/initiatives/' + enc(id) + '/status', Object.assign({ status }, extra)),
+    adminEdit: (id, payload) => request('PATCH', '/admin/initiatives/' + enc(id), payload),
+    adminDelete: (id) => request('DELETE', '/admin/initiatives/' + enc(id)),
     adminList: () => request('GET', '/admin/admins'),
     adminAdd: (phone) => request('POST', '/admin/admins', { phone }),
     adminRemove: (phone) => request('DELETE', '/admin/admins/' + enc(phone)),

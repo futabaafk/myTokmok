@@ -364,12 +364,13 @@
   const adminLists = () => ({
     pending: state.initiatives.filter((i) => i.moderation === 'pending'),
     ready: approved().filter((i) => ['ready', 'sent'].includes(statusOf(i))),
+    approved: approved(),
   });
 
   function renderAdmin() {
     const lists = adminLists();
     if (ui.adminTab === 'admins' && !isSuper()) ui.adminTab = 'pending';
-    const tabs = [['pending', 'На модерации'], ['ready', 'Набрали порог (Готово к работе)']];
+    const tabs = [['pending', 'На модерации'], ['ready', 'Набрали порог (Готово к работе)'], ['approved', 'Одобренные']];
     if (isSuper()) tabs.push(['admins', 'Администраторы']);
     $('#admin-tabs').innerHTML = tabs.map(([k, l]) => {
       const n = k === 'admins' ? 1 + state.adminPhones.length : lists[k].length;
@@ -378,11 +379,11 @@
 
     if (ui.adminTab === 'admins') { $('#admin-list').innerHTML = adminsHTML(); return; }
     const items = lists[ui.adminTab];
-    const empty = { pending: 'Новых заявок нет.', ready: 'Пока ни одна инициатива не набрала нужное число голосов.' }[ui.adminTab];
-    $('#admin-list').innerHTML = items.length ? items.map(adminCardHTML).join('') : `<div class="empty">${empty}</div>`;
+    const empty = { pending: 'Новых заявок нет.', ready: 'Пока ни одна инициатива не набрала нужное число голосов.', approved: 'Одобренных инициатив пока нет.' }[ui.adminTab];
+    $('#admin-list').innerHTML = items.length ? items.map((i) => adminCardHTML(i, ui.adminTab)).join('') : `<div class="empty">${empty}</div>`;
   }
 
-  function adminCardHTML(i) {
+  function adminCardHTML(i, tab) {
     const c = CATEGORIES[i.category];
     const id = esc(i.id);
     let actions = '';
@@ -390,12 +391,18 @@
       actions =
         `<button class="btn success" type="button" data-admin="approve" data-id="${id}">Одобрить и опубликовать</button>` +
         `<button class="btn danger" type="button" data-admin="reject" data-id="${id}">Отклонить</button>`;
+    } else if (tab === 'approved') {
+      actions = '';
     } else {
       actions =
         `<button class="btn primary" type="button" data-admin="copy" data-id="${id}">Скопировать данные для обращения</button>` +
         `<button class="btn" type="button" data-admin="download" data-id="${id}">Скачать фото</button>` +
         (statusOf(i) === 'ready' ? `<button class="btn" type="button" data-admin="sent" data-id="${id}">Отметить: отправлено</button>` : '') +
         `<button class="btn" type="button" data-admin="toresult" data-id="${id}">Перенести в «Итоги»</button>`;
+    }
+    if (i.moderation !== 'pending') {
+      actions += `<button class="btn" type="button" data-admin="edit" data-id="${id}">Изменить</button>` +
+        `<button class="btn danger" type="button" data-admin="delete" data-id="${id}">Удалить</button>`;
     }
     return `<article class="admin-card">
       <img src="${i.photo ? i.photo : ph(i.category)}" alt="">
@@ -507,6 +514,21 @@
     else if (action === 'download') downloadPhoto(i);
     else if (action === 'sent') {
       if (await setStatus(id, 'sent')) { i.status = 'sent'; renderAdmin(); toast('Статус: отправлено', 'success'); }
+    } else if (action === 'edit') {
+      ui.editId = id;
+      $('#edit-category').innerHTML = Object.keys(CATEGORIES).map((k) => `<option value="${k}">${esc(CATEGORIES[k].label)}</option>`).join('');
+      $('#edit-category').value = i.category;
+      $('#edit-title-input').value = i.title;
+      $('#edit-desc').value = i.description;
+      $('#edit-address').value = i.address;
+      setError('edit', '');
+      openModal('edit');
+    } else if (action === 'delete') {
+      if (!confirm(`Удалить инициативу «${i.title}»? Её голоса тоже будут удалены, это нельзя отменить.`)) return;
+      try { await API.adminDelete(id); } catch (err) { return fail(err); }
+      state.initiatives = state.initiatives.filter((x) => x.id !== id);
+      renderAdmin(); renderFeed();
+      toast('Инициатива удалена');
     } else if (action === 'toresult') {
       ui.resultFor = id;
       $('#toresult-name').textContent = i.title;
@@ -515,6 +537,27 @@
       setError('toresult', '');
       openModal('toresult');
     }
+  }
+
+  async function saveEdit() {
+    const i = find(ui.editId);
+    if (!i || ui.busy) return;
+    const payload = {
+      category: $('#edit-category').value, title: $('#edit-title-input').value.trim(),
+      description: $('#edit-desc').value.trim(), address: $('#edit-address').value.trim(),
+    };
+    if (payload.title.length < 5) return setError('edit', 'Заголовок слишком короткий (минимум 5 символов)');
+    if (payload.description.length < 10) return setError('edit', 'Описание слишком короткое (минимум 10 символов)');
+    if (payload.address.length < 3) return setError('edit', 'Укажите адрес');
+    ui.busy = true;
+    try {
+      const res = await API.adminEdit(i.id, payload);
+      Object.assign(i, payload, { threshold: res.threshold });
+    } catch (err) { ui.busy = false; return setError('edit', err.message); }
+    ui.busy = false;
+    closeModal('edit');
+    renderAdmin(); renderFeed();
+    toast('Изменения сохранены', 'success');
   }
 
   async function publishResult() {
@@ -838,6 +881,7 @@
       const b = e.target.closest('[data-tab]');
       if (b) { ui.adminTab = b.dataset.tab; renderAdmin(); }
     });
+    $('#btn-edit-ok').addEventListener('click', saveEdit);
     $('#btn-toresult-ok').addEventListener('click', publishResult);
 
     // Форма

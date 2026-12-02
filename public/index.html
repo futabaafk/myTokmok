@@ -237,6 +237,33 @@
   </div>
 </div>
 
+<!-- Редактирование инициативы (админ) -->
+<div class="modal-backdrop" id="modal-edit" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+    <div class="modal-head">
+      <h2 id="edit-title">Редактировать инициативу</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Закрыть">✕</button>
+    </div>
+    <label class="field">Категория
+      <select id="edit-category"></select>
+    </label>
+    <label class="field">Заголовок
+      <input id="edit-title-input" maxlength="80">
+    </label>
+    <label class="field">Описание
+      <textarea id="edit-desc" rows="5" maxlength="600"></textarea>
+    </label>
+    <label class="field">Адрес
+      <input id="edit-address" maxlength="120">
+    </label>
+    <p class="form-error" id="edit-error" role="alert"></p>
+    <div class="modal-actions">
+      <button class="btn" type="button" data-close>Отмена</button>
+      <button class="btn primary" type="button" id="btn-edit-ok">Сохранить</button>
+    </div>
+  </div>
+</div>
+
 <!-- Перенос в Итоги -->
 <div class="modal-backdrop" id="modal-toresult" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="toresult-title">

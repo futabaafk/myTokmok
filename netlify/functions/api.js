@@ -202,6 +202,27 @@ async function adminSetStatus(id, b) {
   return { ok: true };
 }
 
+async function adminEdit(id, b) {
+  if (!isUuid(id)) throw bad('Некорректный id');
+  const category = String(b.category || '');
+  const title = String(b.title || '').trim();
+  const description = String(b.description || '').trim();
+  const address = String(b.address || '').trim();
+  if (!CATEGORIES[category]) throw bad('Выберите категорию');
+  if (title.length < 5 || title.length > 80) throw bad('Заголовок: от 5 до 80 символов');
+  if (description.length < 10 || description.length > 600) throw bad('Описание: от 10 до 600 символов');
+  if (address.length < 3 || address.length > 120) throw bad('Укажите адрес в Токмоке');
+  const rows = await db.update('initiatives', `id=eq.${id}`, { title, category, address, description, threshold: CATEGORIES[category] });
+  if (!rows.length) throw new HttpError(404, 'Инициатива не найдена');
+  return { ok: true, threshold: CATEGORIES[category] };
+}
+
+async function adminDelete(id) {
+  if (!isUuid(id)) throw bad('Некорректный id');
+  await db.remove('initiatives', `id=eq.${id}`); // голоса удаляются каскадом
+  return { ok: true };
+}
+
 async function adminList() {
   const rows = await db.select('admins', 'select=phone&order=created_at.asc');
   return { admins: rows.map((r) => r.phone) };
@@ -244,6 +265,8 @@ async function route(event) {
     needAdmin(u);
     if (method === 'GET' && path === '/admin/pending') return { data: await adminPending() };
     if (method === 'PATCH' && (m = path.match(/^\/admin\/initiatives\/([^/]+)\/status$/))) return { data: await adminSetStatus(m[1], body) };
+    if (method === 'PATCH' && (m = path.match(/^\/admin\/initiatives\/([^/]+)$/))) return { data: await adminEdit(m[1], body) };
+    if (method === 'DELETE' && (m = path.match(/^\/admin\/initiatives\/([^/]+)$/))) return { data: await adminDelete(m[1]) };
     if (method === 'GET' && path === '/admin/admins') { if (!u.isSuper) throw new HttpError(403, 'Нет доступа'); return { data: await adminList() }; }
     if (method === 'POST' && path === '/admin/admins') {
       if (!u.isSuper) throw new HttpError(403, 'Нет доступа');
