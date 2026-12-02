@@ -153,19 +153,24 @@
       return null;
     }
     const m = L.map(elId).setView(center, zoom);
-    // Esri не требует ключа и Referer, поэтому работает и при открытии файла двойным кликом.
-    const esri = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 19, attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, OpenStreetMap contributors',
-    }).addTo(m);
+    // Слои карты (все бесплатные, без ключей). Основа — данные OpenStreetMap: в Токмоке на них видны улицы и дома.
+    const osmAttr = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+    const voyager = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      subdomains: 'abcd', maxZoom: 19, attribution: osmAttr + ' &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    });
+    const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: osmAttr });
+    const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 19, maxNativeZoom: 18, attribution: 'Tiles &copy; Esri &mdash; Esri, Maxar, Earthstar Geographics',
+    });
+    voyager.addTo(m);
     let fell = false;
-    esri.on('tileerror', () => {
+    voyager.on('tileerror', () => {
       if (fell) return;
       fell = true;
-      m.removeLayer(esri);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-      }).addTo(m);
+      m.removeLayer(voyager);
+      osm.addTo(m);
     });
+    L.control.layers({ 'Схема': voyager, 'OpenStreetMap': osm, 'Спутник': sat }, null, { position: 'topright', collapsed: true }).addTo(m);
     maps[kind] = m;
     setTimeout(() => m.invalidateSize(), 60);
     return m;
