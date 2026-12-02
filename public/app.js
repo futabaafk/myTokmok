@@ -153,24 +153,10 @@
       return null;
     }
     const m = L.map(elId).setView(center, zoom);
-    // Слои карты (все бесплатные, без ключей). Основа — данные OpenStreetMap: в Токмоке на них видны улицы и дома.
-    const osmAttr = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
-    const voyager = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      subdomains: 'abcd', maxZoom: 19, attribution: osmAttr + ' &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    });
-    const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: osmAttr });
-    const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 19, maxNativeZoom: 18, attribution: 'Tiles &copy; Esri &mdash; Esri, Maxar, Earthstar Geographics',
-    });
-    voyager.addTo(m);
-    let fell = false;
-    voyager.on('tileerror', () => {
-      if (fell) return;
-      fell = true;
-      m.removeLayer(voyager);
-      osm.addTo(m);
-    });
-    L.control.layers({ 'Схема': voyager, 'OpenStreetMap': osm, 'Спутник': sat }, null, { position: 'topright', collapsed: true }).addTo(m);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    }).addTo(m);
     maps[kind] = m;
     setTimeout(() => m.invalidateSize(), 60);
     return m;
@@ -198,6 +184,7 @@
 
   let pickMarker = null;
   let pickTemp = null;
+  let pickApi = null;
   function openMapPick() {
     pickTemp = ui.point ? { ...ui.point } : null;
     $('#btn-confirm-point').disabled = !pickTemp;
@@ -217,6 +204,43 @@
     };
     if (pickTemp) put(pickTemp);
     m.on('click', (e) => put(e.latlng));
+    pickApi = { m, put };
+    $('#addr-q').value = '';
+    $('#addr-results').innerHTML = '';
+    $('#addr-results').hidden = true;
+  }
+
+  // Поиск адреса через Nominatim (геокодер OpenStreetMap, бесплатный, без ключа).
+  async function nominatim(params) {
+    const url = 'https://nominatim.openstreetmap.org/search?' + new URLSearchParams(Object.assign({ format: 'jsonv2', limit: '6', 'accept-language': 'ru', countrycodes: 'kg' }, params));
+    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    if (!res.ok) throw new Error('search');
+    return res.json();
+  }
+  async function searchAddress() {
+    const q = $('#addr-q').value.trim();
+    const box = $('#addr-results');
+    if (q.length < 3 || !pickApi) return;
+    box.hidden = false;
+    box.innerHTML = '<div class="addr-empty">Ищем…</div>';
+    try {
+      // сначала внутри Токмока, затем шире по запросу «… Токмок»
+      let list = await nominatim({ q, viewbox: '75.15,42.95,75.45,42.73', bounded: '1' });
+      if (!list.length) list = await nominatim({ q: /токмок/i.test(q) ? q : q + ', Токмок' });
+      if (!list.length) { box.innerHTML = '<div class="addr-empty">Ничего не найдено. Попробуйте иначе (например, только улицу) или отметьте точку на карте вручную.</div>'; return; }
+      box.innerHTML = list.map((r, n) => `<button type="button" class="addr-item" data-n="${n}">${esc(r.display_name.split(', ').slice(0, 4).join(', '))}</button>`).join('');
+      box.onclick = (e) => {
+        const b = e.target.closest('.addr-item');
+        if (!b || !pickApi) return;
+        const r = list[+b.dataset.n];
+        const ll = L.latLng(+r.lat, +r.lon);
+        pickApi.m.setView(ll, 18);
+        pickApi.put(ll);
+        box.hidden = true;
+      };
+    } catch (e) {
+      box.innerHTML = '<div class="addr-empty">Поиск сейчас недоступен. Отметьте точку на карте вручную.</div>';
+    }
   }
   function confirmPoint() {
     if (!pickTemp) return;
@@ -824,6 +848,8 @@
     });
     $('#btn-pick').addEventListener('click', openMapPick);
     $('#btn-confirm-point').addEventListener('click', confirmPoint);
+    $('#addr-btn').addEventListener('click', searchAddress);
+    $('#addr-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); searchAddress(); } });
     $('#photo-input').addEventListener('change', async (e) => {
       const file = e.target.files[0];
       const prev = $('#photo-preview');
