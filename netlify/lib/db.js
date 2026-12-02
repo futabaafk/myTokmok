@@ -5,16 +5,15 @@ const KEY = process.env.SUPABASE_SERVICE_KEY || '';
 
 async function sb(method, table, { query = '', body, prefer } = {}) {
   if (!URL || !KEY) throw Object.assign(new Error('Supabase не настроен'), { status: 500 });
-  const res = await fetch(`${URL}/rest/v1/${table}${query}`, {
-    method,
-    headers: {
-      apikey: KEY,
-      Authorization: 'Bearer ' + KEY,
-      'Content-Type': 'application/json',
-      Prefer: prefer || 'return=representation',
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  // Новые ключи Supabase (sb_secret_...) — не JWT, их передают только в apikey.
+  const headers = { apikey: KEY, 'Content-Type': 'application/json', Prefer: prefer || 'return=representation' };
+  if (!KEY.startsWith('sb_')) headers.Authorization = 'Bearer ' + KEY;
+  let res;
+  try {
+    res = await fetch(`${URL}/rest/v1/${table}${query}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+  } catch (e) {
+    throw Object.assign(new Error('Не удалось подключиться к Supabase (проверьте SUPABASE_URL): ' + e.message), { status: 500 });
+  }
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }

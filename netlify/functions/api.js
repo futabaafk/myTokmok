@@ -215,6 +215,12 @@ async function route(event) {
   if (event.body) { try { body = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString() : event.body); } catch (e) { throw bad('Некорректный JSON'); } }
   let m;
 
+  if (method === 'GET' && path === '/health') {
+    const env = { TELEGRAM_BOT_TOKEN: !!process.env.TELEGRAM_BOT_TOKEN, SUPABASE_URL: !!process.env.SUPABASE_URL, SUPABASE_SERVICE_KEY: !!process.env.SUPABASE_SERVICE_KEY };
+    let dbStatus = 'ok';
+    try { await db.select('results', 'select=id&limit=1'); } catch (e) { dbStatus = e.message + (e.code ? ' [' + e.code + ']' : ''); }
+    return { data: { env, db: dbStatus } };
+  }
   if (method === 'POST' && path === '/auth/request') return { data: await authRequest(body) };
   if (method === 'POST' && path === '/auth/verify') {
     const { token } = await authVerify(body);
