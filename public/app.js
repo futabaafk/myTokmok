@@ -83,7 +83,7 @@
   /* =====================================================================
      Состояние (данные приходят с сервера)
      ===================================================================== */
-  let state = { initiatives: [], results: [], user: null, adminPhones: [] };
+  let state = { initiatives: [], results: [], user: null, adminPhones: [], mine: [] };
   const ui = { cat: 'all', status: 'all', next: null, point: null, photo: null, adminTab: 'pending', resultFor: null, prevHash: '#/', authPhone: null, busy: false };
 
   /* =====================================================================
@@ -276,6 +276,7 @@
       (u
         ? '<button class="item" type="button" data-user="logout">Выйти</button>'
         : '<button class="item" type="button" data-auth>Войти</button>') +
+      (u ? '<a class="item" href="#/profile">Мой профиль</a>' : '') +
       (isAdmin() ? '<a class="item" href="#/admin">Админ-панель</a>' : '');
   }
 
@@ -309,7 +310,7 @@
     const voteBtn = !open
       ? '<button class="btn" type="button" disabled>Голосование закрыто</button>'
       : hasVoted(i.id)
-        ? '<button class="btn voted" type="button" disabled>Вы поддержали</button>'
+        ? `<button class="btn voted" type="button" data-action="unvote" data-id="${id}" title="Нажмите, чтобы отменить голос">Вы поддержали ✓</button>`
         : `<button class="btn primary" type="button" data-action="vote" data-id="${id}">Поддержать</button>`;
     return `<article class="card tone-${s.tone}">
       <div class="card-top">
@@ -335,8 +336,12 @@
       ? items.map(cardHTML).join('')
       : `<div class="empty">${approved().length ? 'По выбранным фильтрам инициатив нет.' : 'Пока нет ни одной инициативы.<br>Станьте первым: на главной нажмите «Добавить инициативу».'}</div>`;
 
-    const mine = state.user ? state.initiatives.filter((i) => i.moderation === 'pending' && i.mine).length : 0;
-    $('#my-pending').innerHTML = mine ? `<div class="pending-note">Ваших заявок на проверке у администратора: <b>${mine}</b>. После одобрения они появятся в ленте.</div>` : '';
+    const mineList = state.user ? state.initiatives.filter((i) => i.mine) : [];
+    const pend = mineList.filter((i) => i.moderation === 'pending').length;
+    const ret = mineList.filter((i) => i.moderation === 'returned').length;
+    $('#my-pending').innerHTML =
+      (pend ? `<div class="pending-note">Ваших заявок на проверке у администратора: <b>${pend}</b>. После одобрения они появятся в ленте.</div>` : '') +
+      (ret ? `<div class="pending-note warn">Администратор вернул заявку на доработку: <b>${ret}</b>. <a href="#/profile">Открыть профиль</a></div>` : '');
   }
 
   function renderResults() {
@@ -390,6 +395,7 @@
     if (i.moderation === 'pending') {
       actions =
         `<button class="btn success" type="button" data-admin="approve" data-id="${id}">Одобрить и опубликовать</button>` +
+        `<button class="btn" type="button" data-admin="return" data-id="${id}">Вернуть на доработку</button>` +
         `<button class="btn danger" type="button" data-admin="reject" data-id="${id}">Отклонить</button>`;
     } else if (tab === 'approved') {
       actions = '';
@@ -508,8 +514,17 @@
     if (!i) return;
     if (action === 'approve') {
       if (await setStatus(id, 'approved')) { i.moderation = 'approved'; renderAdmin(); toast('Инициатива опубликована в ленте', 'success'); }
-    } else if (action === 'reject') {
-      if (await setStatus(id, 'rejected')) { state.initiatives = state.initiatives.filter((x) => x.id !== id); renderAdmin(); toast('Заявка отклонена'); }
+    } else if (action === 'reject' || action === 'return') {
+      ui.modId = id;
+      ui.modMode = action;
+      $('#mod-title').textContent = action === 'return' ? 'Вернуть на доработку' : 'Отклонить заявку';
+      $('#mod-name').textContent = i.title;
+      $('#mod-label').firstChild.textContent = action === 'return' ? 'Что нужно исправить (увидит автор)' : 'Причина отклонения (необязательно)';
+      $('#mod-comment').value = '';
+      $('#btn-mod-ok').textContent = action === 'return' ? 'Вернуть автору' : 'Отклонить';
+      $('#btn-mod-ok').className = 'btn ' + (action === 'return' ? 'primary' : 'danger');
+      setError('mod', '');
+      openModal('mod');
     } else if (action === 'copy') copyText(appealText(i)).then((ok) => toast(ok ? 'Данные для обращения скопированы' : 'Не удалось скопировать', ok ? 'success' : 'error'));
     else if (action === 'download') downloadPhoto(i);
     else if (action === 'sent') {
@@ -537,6 +552,22 @@
       setError('toresult', '');
       openModal('toresult');
     }
+  }
+
+  async function submitModComment() {
+    const i = find(ui.modId);
+    if (!i || ui.busy) return;
+    const comment = $('#mod-comment').value.trim();
+    const isReturn = ui.modMode === 'return';
+    if (isReturn && comment.length < 5) return setError('mod', 'Напишите, что нужно исправить (минимум 5 символов)');
+    ui.busy = true;
+    const ok = await setStatus(i.id, isReturn ? 'returned' : 'rejected', { comment });
+    ui.busy = false;
+    if (!ok) return;
+    closeModal('mod');
+    state.initiatives = state.initiatives.filter((x) => x.id !== i.id);
+    renderAdmin();
+    toast(isReturn ? 'Заявка возвращена автору на доработку' : 'Заявка отклонена', 'success');
   }
 
   async function saveEdit() {
@@ -591,7 +622,7 @@
       lat: +x.lat || CENTER[0], lng: +x.lng || CENTER[1], votes: +x.votes || 0,
       threshold: +x.threshold || CATEGORIES[cat].threshold,
       status: x.status === 'sent' || x.status === 'resolved' ? x.status : 'open',
-      moderation: x.moderation || 'approved', authorName: x.authorName || 'Житель', authorPhone: x.authorPhone || null,
+      moderation: x.moderation || 'approved', adminComment: x.adminComment || null, authorName: x.authorName || 'Житель', authorPhone: x.authorPhone || null,
       photo: x.photo || null, voted: !!x.voted, mine: !!x.mine,
       createdAt: x.createdAt ? new Date(x.createdAt).getTime() : Date.now(),
     };
@@ -634,7 +665,7 @@
   /* =====================================================================
      Маршрутизация
      ===================================================================== */
-  const PAGES = ['home', 'initiatives', 'add', 'results', 'about', 'faq', 'admin'];
+  const PAGES = ['home', 'initiatives', 'add', 'results', 'about', 'faq', 'admin', 'profile'];
 
   function route() {
     let name = (location.hash || '#/').replace(/^#\/?/, '') || 'home';
@@ -647,6 +678,13 @@
       openAuth();
       name = (ui.prevHash.replace(/^#\/?/, '') || 'home');
       if (!PAGES.includes(name) || name === 'add' || name === 'admin') name = 'home';
+    }
+    if (name === 'profile' && !state.user) {
+      ui.next = '#/profile';
+      history.replaceState(null, '', ui.prevHash === '#/profile' ? '#/' : ui.prevHash);
+      openAuth();
+      name = (ui.prevHash.replace(/^#\/?/, '') || 'home');
+      if (!PAGES.includes(name) || name === 'profile' || name === 'admin' || name === 'add') name = 'home';
     }
     if (name === 'admin' && !isAdmin()) {
       history.replaceState(null, '', '#/');
@@ -667,6 +705,7 @@
     if (name === 'add') resetAdd();
     if (name === 'results') renderResults();
     if (name === 'admin') { renderAdmin(); syncAdmin(); }
+    if (name === 'profile') { renderProfile(); loadMine().then(renderProfile); }
     window.scrollTo(0, 0);
   }
 
@@ -772,6 +811,126 @@
     } finally { ui.busy = false; }
   }
 
+  /* ---------- Отмена голоса ---------- */
+  function askUnvote(id) {
+    const i = find(id);
+    if (!i) return;
+    ui.unvoteId = id;
+    $('#unvote-name').textContent = i.title;
+    openModal('unvote');
+  }
+  async function confirmUnvote() {
+    const i = find(ui.unvoteId);
+    if (!i || ui.busy) return;
+    ui.busy = true;
+    try {
+      const res = await API.unvote(i.id);
+      i.voted = false;
+      i.votes = res.votes;
+      closeModal('unvote');
+      renderFeed();
+      if (!$('[data-page="profile"]').hidden) renderProfile();
+      toast('Ваш голос отменён');
+    } catch (err) { closeModal('unvote'); fail(err); }
+    finally { ui.busy = false; }
+  }
+
+  /* ---------- Профиль ---------- */
+  const MOD_LABELS = { pending: ['На проверке', 'blue'], returned: ['Нужны правки', 'amber'], rejected: ['Отклонено', 'gray'] };
+  async function loadMine() {
+    if (!state.user) return;
+    try {
+      const list = await API.myInitiatives();
+      if (Array.isArray(list)) state.mine = list.map(normalizeInitiative);
+    } catch (e) { fail(e); }
+  }
+  function myCardHTML(i) {
+    const id = esc(i.id);
+    const c = CATEGORIES[i.category];
+    const lab = i.moderation === 'approved' ? [STATUSES[statusOf(i)].label, STATUSES[statusOf(i)].tone] : (MOD_LABELS[i.moderation] || ['', 'gray']);
+    const note = i.adminComment && i.moderation !== 'approved'
+      ? `<div class="mod-note"><b>${i.moderation === 'rejected' ? 'Причина отклонения' : 'Комментарий администратора'}:</b><br>${esc(i.adminComment)}</div>` : '';
+    const actions = (i.moderation === 'returned' || i.moderation === 'pending'
+      ? `<button class="btn primary" type="button" data-action="myedit" data-id="${id}">${i.moderation === 'returned' ? 'Исправить и отправить снова' : 'Изменить'}</button>` : '') +
+      (i.moderation === 'approved' ? `<button class="btn" type="button" data-action="map" data-id="${id}">Посмотреть на карте</button>` : '');
+    return `<article class="admin-card">
+      <img src="${i.photo ? i.photo : ph(i.category)}" alt="">
+      <div>
+        <div class="badges"><span class="badge">${esc(c.label)}</span><span class="badge ${lab[1]}">${esc(lab[0])}</span>${i.moderation === 'approved' ? `<span class="badge">${i.votes} из ${i.threshold} голосов</span>` : ''}</div>
+        <h3>${esc(i.title)}</h3>
+        <p class="addr">${esc(i.address)}, г. Токмок</p>
+        <p class="desc">${esc(i.description)}</p>
+        ${note}
+        <div class="admin-actions">${actions}</div>
+      </div></article>`;
+  }
+  function renderProfile() {
+    const u = state.user;
+    if (!u) return;
+    const supported = approved().filter((i) => i.voted && !i.mine && !state.mine.some((m) => m.id === i.id));
+    const supHTML = supported.map((i) => {
+      const open = ['collecting', 'ready'].includes(statusOf(i));
+      return `<article class="admin-card">
+        <img src="${i.photo ? i.photo : ph(i.category)}" alt="">
+        <div>
+          <div class="badges"><span class="badge">${esc(CATEGORIES[i.category].label)}</span><span class="badge ${STATUSES[statusOf(i)].tone}">${esc(STATUSES[statusOf(i)].label)}</span><span class="badge">${i.votes} из ${i.threshold} голосов</span></div>
+          <h3>${esc(i.title)}</h3>
+          <p class="addr">${esc(i.address)}, г. Токмок</p>
+          <div class="admin-actions">
+            <button class="btn" type="button" data-action="map" data-id="${esc(i.id)}">Посмотреть на карте</button>
+            ${open ? `<button class="btn danger" type="button" data-action="unvote" data-id="${esc(i.id)}">Отменить голос</button>` : ''}
+          </div>
+        </div></article>`;
+    }).join('');
+    $('#profile-body').innerHTML = `
+      <div class="profile-head">
+        <div class="avatar">${esc(u.name.trim().charAt(0).toUpperCase())}</div>
+        <div><h1>${esc(u.name)}</h1><p class="muted">${esc(fmtPhone(u.phone))}${isAdmin() ? ' · ' + (isSuper() ? 'главный админ' : 'админ') : ''}</p></div>
+      </div>
+      <h2>Мои инициативы</h2>
+      <div class="admin-list">${state.mine.length ? state.mine.map(myCardHTML).join('') : '<div class="empty">Вы пока не добавляли инициатив.</div>'}</div>
+      <h2>Поддержанные мной</h2>
+      <div class="admin-list">${supHTML || '<div class="empty">Вы пока не голосовали за чужие инициативы.</div>'}</div>`;
+  }
+
+  /* ---------- Исправление своей заявки ---------- */
+  async function openMyEdit(id) {
+    const i = state.mine.find((x) => x.id === id);
+    if (!i) return;
+    ui.myEditId = id;
+    ui.myEditPhoto = null;
+    $('#myedit-category').innerHTML = Object.keys(CATEGORIES).map((k) => `<option value="${k}">${esc(CATEGORIES[k].label)}</option>`).join('');
+    $('#myedit-category').value = i.category;
+    $('#myedit-title').value = i.title;
+    $('#myedit-desc').value = i.description;
+    $('#myedit-address').value = i.address;
+    $('#myedit-photo').value = '';
+    $('#myedit-preview').src = i.photo || ph(i.category);
+    $('#myedit-comment').hidden = !i.adminComment;
+    $('#myedit-comment').innerHTML = i.adminComment ? `<b>Комментарий администратора:</b><br>${esc(i.adminComment)}` : '';
+    setError('myedit', '');
+    openModal('myedit');
+  }
+  async function saveMyEdit() {
+    if (ui.busy || !ui.myEditId) return;
+    const payload = {
+      category: $('#myedit-category').value, title: $('#myedit-title').value.trim(),
+      description: $('#myedit-desc').value.trim(), address: $('#myedit-address').value.trim(),
+    };
+    if (payload.title.length < 5) return setError('myedit', 'Заголовок слишком короткий (минимум 5 символов)');
+    if (payload.description.length < 10) return setError('myedit', 'Описание слишком короткое (минимум 10 символов)');
+    if (payload.address.length < 3) return setError('myedit', 'Укажите адрес в Токмоке');
+    if (ui.myEditPhoto) payload.photo = ui.myEditPhoto;
+    ui.busy = true;
+    try { await API.myEdit(ui.myEditId, payload); }
+    catch (err) { ui.busy = false; return setError('myedit', err.message); }
+    ui.busy = false;
+    closeModal('myedit');
+    await Promise.all([loadMine(), loadInitiatives()]);
+    renderProfile();
+    toast('Заявка отправлена на повторную проверку', 'success');
+  }
+
   function resetAdd() {
     ui.point = null;
     ui.photo = null;
@@ -834,6 +993,8 @@
       if (act) {
         if (act.dataset.action === 'vote') vote(act.dataset.id);
         else if (act.dataset.action === 'map') openMapView(act.dataset.id);
+        else if (act.dataset.action === 'unvote') askUnvote(act.dataset.id);
+        else if (act.dataset.action === 'myedit') openMyEdit(act.dataset.id);
         return;
       }
       const adm = e.target.closest('[data-admin]');
@@ -882,6 +1043,15 @@
       if (b) { ui.adminTab = b.dataset.tab; renderAdmin(); }
     });
     $('#btn-edit-ok').addEventListener('click', saveEdit);
+    $('#btn-unvote-ok').addEventListener('click', confirmUnvote);
+    $('#btn-myedit-ok').addEventListener('click', saveMyEdit);
+    $('#btn-mod-ok').addEventListener('click', submitModComment);
+    $('#myedit-photo').addEventListener('change', async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try { ui.myEditPhoto = await resizeImage(f); $('#myedit-preview').src = ui.myEditPhoto; setError('myedit', ''); }
+      catch (err) { setError('myedit', 'Не удалось прочитать изображение'); }
+    });
     $('#btn-toresult-ok').addEventListener('click', publishResult);
 
     // Форма

@@ -39,10 +39,11 @@ create table if not exists initiatives (
   lng         double precision not null,
   photo       text,
   threshold   int  not null,
-  moderation  text not null default 'pending' check (moderation in ('pending','approved','rejected')),
+  moderation  text not null default 'pending' check (moderation in ('pending','approved','rejected','returned')),
   status      text not null default 'open' check (status in ('open','sent','resolved')),
   author_phone text not null,
   author_name  text not null,
+  admin_comment text,
   created_at  timestamptz not null default now()
 );
 create index if not exists initiatives_moderation_idx on initiatives (moderation, created_at desc);

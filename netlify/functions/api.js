@@ -7,6 +7,7 @@ const SPAM_DAYS = 14;
 const DAY = 86400000;
 const CODE_TTL = 5 * 60 * 1000;
 const SESSION_TTL = 30 * DAY;
+const COLS_MY = 'id,title,category,address,description,lat,lng,photo,threshold,moderation,status,created_at,author_name,votes,admin_comment';
 const COLS = 'id,title,category,address,description,lat,lng,photo,threshold,moderation,status,created_at,author_name,votes';
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
@@ -108,10 +109,10 @@ async function listInitiatives(u) {
   let mine = [];
   if (u) {
     voted = new Set((await db.select('votes', `phone=eq.${db.q(u.phone)}&select=initiative_id`)).map((v) => v.initiative_id));
-    mine = await db.select('initiatives_v', `moderation=eq.pending&author_phone=eq.${db.q(u.phone)}&select=${COLS}`);
+    mine = await db.select('initiatives_v', `moderation=in.(pending,returned)&author_phone=eq.${db.q(u.phone)}&select=${COLS_MY}`);
   }
   return list.map((r) => outInit(r, { voted: voted.has(r.id) }))
-    .concat(mine.map((r) => outInit(r, { voted: true, mine: true })));
+    .concat(mine.map((r) => outInit(r, { voted: true, mine: true, adminComment: r.admin_comment || null })));
 }
 
 async function createInitiative(u, b) {
@@ -157,6 +158,45 @@ async function vote(u, id) {
   return { ok: true, votes: r[0].votes };
 }
 
+async function unvote(u, id) {
+  if (!isUuid(id)) throw bad('Некорректный id');
+  const rows = await db.select('initiatives', `id=eq.${id}&moderation=eq.approved&status=eq.open&select=id`);
+  if (!rows.length) throw new HttpError(409, 'Голосование по этой инициативе закрыто, голос отменить нельзя');
+  await db.remove('votes', `initiative_id=eq.${id}&phone=eq.${db.q(u.phone)}`);
+  const r = await db.select('initiatives_v', `id=eq.${id}&select=votes`);
+  return { ok: true, votes: r[0].votes };
+}
+
+async function listMine(u) {
+  const rows = await db.select('initiatives_v', `author_phone=eq.${db.q(u.phone)}&select=${COLS_MY}&order=created_at.desc`);
+  return rows.map((r) => outInit(r, { mine: true, voted: true, adminComment: r.admin_comment || null }));
+}
+
+function validPhoto(v) {
+  if (typeof v !== 'string' || !/^data:image\/(jpeg|png|webp|gif);base64,/.test(v)) throw bad('Недопустимое изображение');
+  if (v.length > 1500000) throw bad('Фото слишком большое');
+  return v;
+}
+
+async function myEdit(u, id, b) {
+  if (!isUuid(id)) throw bad('Некорректный id');
+  const rows = await db.select('initiatives', `id=eq.${id}&author_phone=eq.${db.q(u.phone)}&select=id,moderation`);
+  if (!rows.length) throw new HttpError(404, 'Инициатива не найдена');
+  if (!['pending', 'returned'].includes(rows[0].moderation)) throw new HttpError(403, 'Эту инициативу уже нельзя редактировать');
+  const category = String(b.category || '');
+  const title = String(b.title || '').trim();
+  const description = String(b.description || '').trim();
+  const address = String(b.address || '').trim();
+  if (!CATEGORIES[category]) throw bad('Выберите категорию');
+  if (title.length < 5 || title.length > 80) throw bad('Заголовок: от 5 до 80 символов');
+  if (description.length < 10 || description.length > 600) throw bad('Описание: от 10 до 600 символов');
+  if (address.length < 3 || address.length > 120) throw bad('Укажите адрес в Токмоке');
+  const patch = { title, category, address, description, threshold: CATEGORIES[category], moderation: 'pending', admin_comment: null };
+  if (b.photo) patch.photo = validPhoto(b.photo);
+  await db.update('initiatives', `id=eq.${id}`, patch);
+  return { ok: true };
+}
+
 async function listResults() {
   const rows = await db.select('results', 'select=*&order=created_at.desc');
   return rows.map((r) => ({
@@ -178,9 +218,12 @@ async function adminSetStatus(id, b) {
   if (!i) throw new HttpError(404, 'Инициатива не найдена');
   const status = b.status;
 
-  if (status === 'approved' || status === 'rejected') {
+  if (status === 'approved' || status === 'rejected' || status === 'returned') {
     if (i.moderation !== 'pending') throw bad('Заявка уже обработана');
-    await db.update('initiatives', `id=eq.${id}`, { moderation: status });
+    const comment = String(b.comment || '').trim();
+    if (comment.length > 500) throw bad('Комментарий: до 500 символов');
+    if (status === 'returned' && comment.length < 5) throw bad('Напишите, что нужно исправить (минимум 5 символов)');
+    await db.update('initiatives', `id=eq.${id}`, { moderation: status, admin_comment: status === 'approved' ? null : (comment || null) });
   } else if (status === 'sent') {
     if (i.moderation !== 'approved' || i.votes < i.threshold) throw bad('Порог голосов ещё не набран');
     await db.update('initiatives', `id=eq.${id}`, { status: 'sent' });
@@ -260,6 +303,9 @@ async function route(event) {
   if (method === 'GET' && path === '/results') return { data: await listResults() };
   if (method === 'POST' && path === '/initiatives') return { data: await createInitiative(needUser(u), body) };
   if (method === 'POST' && (m = path.match(/^\/initiatives\/([^/]+)\/vote$/))) return { data: await vote(needUser(u), m[1]) };
+  if (method === 'DELETE' && (m = path.match(/^\/initiatives\/([^/]+)\/vote$/))) return { data: await unvote(needUser(u), m[1]) };
+  if (method === 'GET' && path === '/my/initiatives') return { data: await listMine(needUser(u)) };
+  if (method === 'PATCH' && (m = path.match(/^\/my\/initiatives\/([^/]+)$/))) return { data: await myEdit(needUser(u), m[1], body) };
 
   if (path.startsWith('/admin/')) {
     needAdmin(u);

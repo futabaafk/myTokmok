@@ -143,6 +143,11 @@
     </div>
   </section>
 
+  <!-- Профиль -->
+  <section class="page" data-page="profile" hidden>
+    <div class="container" id="profile-body"></div>
+  </section>
+
   <!-- Панель админа -->
   <section class="page" data-page="admin" hidden>
     <div class="container">
@@ -233,6 +238,74 @@
     <div class="modal-actions">
       <button class="btn" type="button" data-close>Отмена</button>
       <button class="btn primary" type="button" id="btn-confirm-point" disabled>Подтвердить место</button>
+    </div>
+  </div>
+</div>
+
+<!-- Отмена голоса -->
+<div class="modal-backdrop" id="modal-unvote" hidden>
+  <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="unvote-title">
+    <div class="modal-head">
+      <h2 id="unvote-title">Отменить голос?</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Закрыть">✕</button>
+    </div>
+    <p class="muted small" id="unvote-name"></p>
+    <p class="small">Ваш голос будет снят с этой инициативы. Позже вы сможете поддержать её снова.</p>
+    <div class="modal-actions">
+      <button class="btn" type="button" data-close>Оставить голос</button>
+      <button class="btn danger" type="button" id="btn-unvote-ok">Отменить голос</button>
+    </div>
+  </div>
+</div>
+
+<!-- Комментарий модератора -->
+<div class="modal-backdrop" id="modal-mod" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mod-title">
+    <div class="modal-head">
+      <h2 id="mod-title">Вернуть на доработку</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Закрыть">✕</button>
+    </div>
+    <p class="muted small" id="mod-name"></p>
+    <label class="field" id="mod-label">Что нужно исправить
+      <textarea id="mod-comment" rows="4" maxlength="500" placeholder="Например: сделайте более чёткое фото, на нём не видно люк"></textarea>
+    </label>
+    <p class="form-error" id="mod-error" role="alert"></p>
+    <div class="modal-actions">
+      <button class="btn" type="button" data-close>Отмена</button>
+      <button class="btn primary" type="button" id="btn-mod-ok">Вернуть автору</button>
+    </div>
+  </div>
+</div>
+
+<!-- Исправление своей заявки -->
+<div class="modal-backdrop" id="modal-myedit" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="myedit-title">
+    <div class="modal-head">
+      <h2 id="myedit-title">Исправить инициативу</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Закрыть">✕</button>
+    </div>
+    <div class="mod-note" id="myedit-comment" hidden></div>
+    <label class="field">Категория
+      <select id="myedit-category"></select>
+    </label>
+    <label class="field">Заголовок
+      <input id="myedit-title" maxlength="80">
+    </label>
+    <label class="field">Описание
+      <textarea id="myedit-desc" rows="4" maxlength="600"></textarea>
+    </label>
+    <label class="field">Адрес
+      <input id="myedit-address" maxlength="120">
+    </label>
+    <div class="field">
+      <label for="myedit-photo">Фотография (выберите новую, чтобы заменить)</label>
+      <input type="file" id="myedit-photo" accept="image/*">
+      <img id="myedit-preview" class="photo-preview" alt="Текущее фото">
+    </div>
+    <p class="form-error" id="myedit-error" role="alert"></p>
+    <div class="modal-actions">
+      <button class="btn" type="button" data-close>Отмена</button>
+      <button class="btn primary" type="button" id="btn-myedit-ok">Отправить на проверку</button>
     </div>
   </div>
 </div>

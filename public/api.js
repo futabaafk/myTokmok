@@ -40,6 +40,9 @@
     listResults: () => request('GET', '/results'),
     createInitiative: (payload) => request('POST', '/initiatives', payload),
     vote: (id) => request('POST', '/initiatives/' + enc(id) + '/vote'),
+    unvote: (id) => request('DELETE', '/initiatives/' + enc(id) + '/vote'),
+    myInitiatives: () => request('GET', '/my/initiatives'),
+    myEdit: (id, payload) => request('PATCH', '/my/initiatives/' + enc(id), payload),
 
     // Админ
     adminPending: () => request('GET', '/admin/pending'),
