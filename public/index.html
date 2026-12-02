@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мой Токмок — городские инициативы</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="header">
+  <a class="logo" href="#/">
+    <img class="logo-mark" src="logo.svg" alt="">
+    <span class="logo-name">Мой Токмок</span>
+  </a>
+
+  <nav class="nav" id="nav" aria-label="Главное меню">
+    <a href="#/initiatives" data-nav="initiatives">Инициативы</a>
+    <a href="#/results" data-nav="results">Итоги</a>
+    <a href="#/about" data-nav="about">О проекте</a>
+    <a href="#/faq" data-nav="faq">FAQ</a>
+  </nav>
+
+  <div class="header-right">
+    <span class="admin-pill" id="admin-pill" hidden>Админ</span>
+    <div class="profile-wrap">
+      <button class="profile-btn" id="profile-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Профиль"></button>
+      <div class="profile-menu" id="profile-menu" hidden></div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- Главная -->
+  <section class="page" data-page="home" hidden>
+    <div class="hero" id="hero"></div>
+  </section>
+
+  <!-- Инициативы (лента) -->
+  <section class="page" data-page="initiatives" hidden>
+    <div class="container feed-wrap">
+      <h1>Инициативы</h1>
+      <div class="filters">
+        <div class="chips" id="cat-chips" role="group" aria-label="Категория"></div>
+        <div class="chips" id="status-chips" role="group" aria-label="Статус"></div>
+      </div>
+      <div id="my-pending"></div>
+      <div class="feed" id="feed"></div>
+    </div>
+  </section>
+
+  <!-- Добавить инициативу -->
+  <section class="page" data-page="add" hidden>
+    <div class="container narrow">
+      <h1>Добавить инициативу</h1>
+      <form id="add-form" class="form" novalidate>
+        <div class="row">
+          <label class="field">Категория
+            <select name="category" id="add-category"></select>
+          </label>
+          <label class="field">Порог голосов
+            <input id="add-threshold" readonly value="—">
+          </label>
+        </div>
+
+        <label class="field">Заголовок
+          <input name="title" maxlength="80" placeholder="Например: Открытый люк на дороге">
+        </label>
+
+        <label class="field">Подробное описание проблемы
+          <textarea name="description" rows="5" maxlength="600" placeholder="Что случилось, с какого времени, чем опасно"></textarea>
+        </label>
+
+        <div class="field">
+          <label for="photo-input">Фотография</label>
+          <input type="file" id="photo-input" accept="image/*">
+          <img id="photo-preview" class="photo-preview" alt="Предпросмотр фото" hidden>
+        </div>
+
+        <label class="field">Адрес в Токмоке
+          <input name="address" maxlength="120" placeholder="ул. Ленина, 112, возле остановки">
+        </label>
+
+        <div class="point-row">
+          <button class="btn" type="button" id="btn-pick">Указать точку на карте</button>
+          <span class="point-status" id="point-status">Точка не выбрана</span>
+        </div>
+
+        <p class="note" id="spam-note"></p>
+        <p class="form-error" id="add-error" role="alert"></p>
+        <button class="btn primary lg full" type="submit" id="add-submit">Отправить на проверку</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Итоги -->
+  <section class="page" data-page="results" hidden>
+    <div class="container">
+      <h1>Итоги</h1>
+      <p class="lead">Проблемы города, которые удалось решить благодаря голосам жителей.</p>
+      <div class="results" id="results"></div>
+    </div>
+  </section>
+
+  <!-- О проекте -->
+  <section class="page" data-page="about" hidden>
+    <div class="container narrow">
+      <h1>О проекте</h1>
+      <p class="lead">«Мой Токмок» — это платформа, где жители сами решают, какие городские проблемы важны.</p>
+
+      <h2>Зачем это нужно</h2>
+      <p>Открытый люк, тёмный двор, разбитая дорога — об этом знают все соседи, но отдельные обращения часто остаются без ответа. Когда проблему поддерживают много людей, к ней сложнее не прислушаться.</p>
+
+      <h2>Как это устроено</h2>
+      <ol class="about-list">
+        <li><b>Вы добавляете инициативу:</b> описываете проблему, прикладываете фото и отмечаете точку на карте.</li>
+        <li><b>Администратор проверяет заявку</b> и публикует её в ленте.</li>
+        <li><b>Жители голосуют.</b> Один человек — один голос, вход подтверждается номером телефона и кодом из Telegram-бота.</li>
+        <li><b>Порог набран</b> — администратор оформляет официальное обращение в мэрию на основании Закона КР «О порядке рассмотрения обращений граждан».</li>
+        <li><b>Результат публикуется в «Итогах»</b> в формате «Было / Стало».</li>
+      </ol>
+
+      <h2>Пороги голосов</h2>
+      <div class="threshold-grid">
+        <div><b>15</b>ЖКХ / Люки</div>
+        <div><b>25</b>Освещение</div>
+        <div><b>30</b>Дороги</div>
+        <div><b>50</b>Дворы / Площадки</div>
+      </div>
+
+      <p class="note">Проект создан жителями и не связан с официальными сервисами мэрии.</p>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="page" data-page="faq" hidden>
+    <div class="container narrow">
+      <h1>Частые вопросы</h1>
+      <div class="faq" id="faq-list"></div>
+    </div>
+  </section>
+
+  <!-- Панель админа -->
+  <section class="page" data-page="admin" hidden>
+    <div class="container">
+      <h1>Панель администратора</h1>
+      <div class="tabs" id="admin-tabs" role="tablist"></div>
+      <div class="admin-list" id="admin-list"></div>
+    </div>
+  </section>
+</main>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<!-- Вход -->
+<div class="modal-backdrop" id="modal-auth" hidden>
+  <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <div class="modal-head">
+      <h2 id="auth-title">Вход</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Закрыть">✕</button>
+    </div>
+
+    <!-- Шаг 1: номер -->
+    <div id="auth-step1">
+      <p class="muted small">Вход только по номеру телефона КР (+996). Код для входа придёт в Telegram-бот — это защита от спама и накруток голосов.</p>
+      <label class="field">Номер телефона
+        <input id="auth-phone" inputmode="tel" value="+996 " placeholder="+996 XXX XXX XXX" autocomplete="tel">
+      </label>
+      <p class="form-error" id="auth-error" role="alert"></p>
+      <button class="btn primary lg full" type="button" id="btn-getcode">Получить код</button>
+    </div>
+
+    <!-- Шаг 2: бот ещё не знает номер -->
+    <div id="auth-step2" hidden>
+      <div class="waiting">
+        <p><b>Сначала подключите бота</b></p>
+        <ol class="bot-steps">
+          <li>Откройте <a id="bot-link" href="https://t.me/tokmokBot" target="_blank" rel="noopener">@tokmokBot</a> и нажмите «Запустить»</li>
+          <li>Нажмите кнопку «📱 Поделиться номером»</li>
+          <li>Вернитесь сюда и нажмите «Получить код»</li>
+        </ol>
+      </div>
+      <p class="form-error" id="wait-error" role="alert"></p>
+      <button class="btn primary lg full" type="button" id="btn-retry">Получить код</button>
+      <p class="center"><button class="btn-link" type="button" data-auth-back>Назад</button></p>
+    </div>
+
+    <!-- Шаг 3: ввод кода -->
+    <div id="auth-step3" hidden>
+      <p class="muted small" id="code-hint">Мы отправили 6-значный код в Telegram.</p>
+      <label class="field">Код из Telegram
+        <input id="auth-code" class="code-input" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="one-time-code">
+      </label>
+      <p class="form-error" id="code-error" role="alert"></p>
+      <button class="btn primary lg full" type="button" id="btn-verify">Войти</button>
+      <p class="center">
+        <button class="btn-link" type="button" id="btn-resend">Отправить код ещё раз</button>
+        <button class="btn-link" type="button" data-auth-back>Назад</button>
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Карта: просмотр -->
+<div class="modal-backdrop" id="modal-mapview" hidden>
+  <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="mapview-title">
+    <div class="modal-head">
+      <h2 id="mapview-title">На карте</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Закрыть">✕</button>
+    </div>
+    <p class="muted small" id="mapview-addr"></p>
+    <div class="map-box" id="map-view"></div>
+  </div>
+</div>
+
+<!-- Карта: выбор точки -->
+<div class="modal-backdrop" id="modal-mappick" hidden>
+  <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="mappick-title">
+    <div class="modal-head">
+      <h2 id="mappick-title">Укажите точку на карте</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Закрыть">✕</button>
+    </div>
+    <p class="muted small" id="mappick-hint">Кликните на карте место проблемы. Другие инициативы отмечены серым.</p>
+    <div class="map-box" id="map-pick"></div>
+    <div class="modal-actions">
+      <button class="btn" type="button" data-close>Отмена</button>
+      <button class="btn primary" type="button" id="btn-confirm-point" disabled>Подтвердить место</button>
+    </div>
+  </div>
+</div>
+
+<!-- Перенос в Итоги -->
+<div class="modal-backdrop" id="modal-toresult" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="toresult-title">
+    <div class="modal-head">
+      <h2 id="toresult-title">Перенести в «Итоги»</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Закрыть">✕</button>
+    </div>
+    <p class="muted small" id="toresult-name"></p>
+    <label class="field">Что сделано
+      <textarea id="toresult-comment" rows="4" maxlength="400" placeholder="Например: заменили крышку люка, дорогу огородили"></textarea>
+    </label>
+    <div class="field">
+      <label for="toresult-photo">Фото «Стало» (необязательно)</label>
+      <input type="file" id="toresult-photo" accept="image/*">
+    </div>
+    <p class="form-error" id="toresult-error" role="alert"></p>
+    <div class="modal-actions">
+      <button class="btn" type="button" data-close>Отмена</button>
+      <button class="btn primary" type="button" id="btn-toresult-ok">Опубликовать в «Итогах»</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="api.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "name": "my-tokmok",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Мой Токмок — городские инициативы",
+  "engines": { "node": ">=18" }
+}
