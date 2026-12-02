@@ -407,6 +407,7 @@
         `<button class="btn" type="button" data-admin="toresult" data-id="${id}">Перенести в «Итоги»</button>`;
     }
     if (i.moderation !== 'pending') {
+      if (i.status === 'open') actions += `<button class="btn" type="button" data-admin="unpublish" data-id="${id}">Снять с публикации</button>`;
       actions += `<button class="btn" type="button" data-admin="edit" data-id="${id}">Изменить</button>` +
         `<button class="btn danger" type="button" data-admin="delete" data-id="${id}">Удалить</button>`;
     }
@@ -514,15 +515,15 @@
     if (!i) return;
     if (action === 'approve') {
       if (await setStatus(id, 'approved')) { i.moderation = 'approved'; renderAdmin(); toast('Инициатива опубликована в ленте', 'success'); }
-    } else if (action === 'reject' || action === 'return') {
+    } else if (action === 'reject' || action === 'return' || action === 'unpublish') {
       ui.modId = id;
       ui.modMode = action;
-      $('#mod-title').textContent = action === 'return' ? 'Вернуть на доработку' : 'Отклонить заявку';
+      $('#mod-title').textContent = action === 'unpublish' ? 'Снять с публикации и вернуть автору' : action === 'return' ? 'Вернуть на доработку' : 'Отклонить заявку';
       $('#mod-name').textContent = i.title;
-      $('#mod-label').firstChild.textContent = action === 'return' ? 'Что нужно исправить (увидит автор)' : 'Причина отклонения (необязательно)';
+      $('#mod-label').firstChild.textContent = action === 'reject' ? 'Причина отклонения (необязательно)' : 'Что нужно исправить (увидит автор)';
       $('#mod-comment').value = '';
-      $('#btn-mod-ok').textContent = action === 'return' ? 'Вернуть автору' : 'Отклонить';
-      $('#btn-mod-ok').className = 'btn ' + (action === 'return' ? 'primary' : 'danger');
+      $('#btn-mod-ok').textContent = action === 'unpublish' ? 'Снять и вернуть автору' : action === 'return' ? 'Вернуть автору' : 'Отклонить';
+      $('#btn-mod-ok').className = 'btn ' + (action === 'reject' ? 'danger' : 'primary');
       setError('mod', '');
       openModal('mod');
     } else if (action === 'copy') copyText(appealText(i)).then((ok) => toast(ok ? 'Данные для обращения скопированы' : 'Не удалось скопировать', ok ? 'success' : 'error'));
@@ -558,16 +559,17 @@
     const i = find(ui.modId);
     if (!i || ui.busy) return;
     const comment = $('#mod-comment').value.trim();
-    const isReturn = ui.modMode === 'return';
+    const isReturn = ui.modMode !== 'reject';
     if (isReturn && comment.length < 5) return setError('mod', 'Напишите, что нужно исправить (минимум 5 символов)');
     ui.busy = true;
-    const ok = await setStatus(i.id, isReturn ? 'returned' : 'rejected', { comment });
+    const ok = await setStatus(i.id, ui.modMode === 'unpublish' ? 'unpublish' : isReturn ? 'returned' : 'rejected', { comment });
     ui.busy = false;
     if (!ok) return;
     closeModal('mod');
     state.initiatives = state.initiatives.filter((x) => x.id !== i.id);
     renderAdmin();
-    toast(isReturn ? 'Заявка возвращена автору на доработку' : 'Заявка отклонена', 'success');
+    renderFeed();
+    toast(ui.modMode === 'unpublish' ? 'Инициатива снята с публикации и возвращена автору' : isReturn ? 'Заявка возвращена автору на доработку' : 'Заявка отклонена', 'success');
   }
 
   async function saveEdit() {

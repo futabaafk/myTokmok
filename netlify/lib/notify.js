@@ -41,6 +41,7 @@ module.exports = {
   resubmitted: (i, author) => toAdmins(`🔁 Автор исправил заявку «${i.title}» и отправил её повторно${link('admin')}`, author),
   approved: (i) => toPhones([i.author_phone], `✅ Ваша инициатива «${i.title}» одобрена и опубликована в ленте. Спасибо!${link('initiatives')}`),
   returned: (i, comment) => toPhones([i.author_phone], `✏️ Заявка «${i.title}» возвращена на доработку.\n\nКомментарий администратора: ${comment}\n\nИсправьте её в профиле и отправьте снова.${link('profile')}`),
+  unpublished: (i, comment) => toPhones([i.author_phone], `↩️ Ваша инициатива «${i.title}» снята с публикации и возвращена вам на доработку.\n\nКомментарий администратора: ${comment}\n\nИсправьте её в профиле и отправьте снова — набранные голоса сохранятся.${link('profile')}`),
   rejected: (i, comment) => toPhones([i.author_phone], `❌ Заявка «${i.title}» отклонена.${comment ? '\n\nПричина: ' + comment : ''}`),
   thresholdReached: (i, votes) => Promise.all([
     toPhones([i.author_phone], `🎯 Ваша инициатива «${i.title}» набрала нужное число голосов (${votes}). Администратор подготовит обращение.`),

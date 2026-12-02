@@ -231,6 +231,12 @@ async function adminSetStatus(id, b) {
     if (status === 'approved') await notify.approved(i);
     else if (status === 'returned') await notify.returned(i, comment);
     else await notify.rejected(i, comment);
+  } else if (status === 'unpublish') {
+    if (i.moderation !== 'approved' || i.status !== 'open') throw bad('Снять с публикации можно только открытую инициативу');
+    const comment = String(b.comment || '').trim();
+    if (comment.length < 5 || comment.length > 500) throw bad('Напишите, что нужно исправить (5–500 символов)');
+    await db.update('initiatives', `id=eq.${id}`, { moderation: 'returned', admin_comment: comment });
+    await notify.unpublished(i, comment);
   } else if (status === 'sent') {
     if (i.moderation !== 'approved' || i.votes < i.threshold) throw bad('Порог голосов ещё не набран');
     await db.update('initiatives', `id=eq.${id}`, { status: 'sent' });
