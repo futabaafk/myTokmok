@@ -1,6 +1,7 @@
 'use strict';
 const { SUPER_ADMIN, sha, hmac, normalizePhone, tgSend, crypto } = require('../lib/common');
 const db = require('../lib/db');
+const notify = require('../lib/notify');
 
 const CATEGORIES = { hatch: 15, roads: 30, yards: 50, light: 25 };
 const SPAM_DAYS = 14;
@@ -141,12 +142,13 @@ async function createInitiative(u, b) {
     author_phone: u.phone, author_name: u.name,
   });
   await db.insert('votes', { initiative_id: row.id, phone: u.phone }, 'return=minimal'); // голос автора
+  await notify.newPending(row, u.phone);
   return { id: row.id };
 }
 
 async function vote(u, id) {
   if (!isUuid(id)) throw bad('Некорректный id');
-  const rows = await db.select('initiatives', `id=eq.${id}&moderation=eq.approved&status=eq.open&select=id`);
+  const rows = await db.select('initiatives', `id=eq.${id}&moderation=eq.approved&status=eq.open&select=id,title,threshold,author_phone`);
   if (!rows.length) throw new HttpError(404, 'Голосование по этой инициативе закрыто');
   try {
     await db.insert('votes', { initiative_id: id, phone: u.phone }, 'return=minimal');
@@ -164,6 +166,7 @@ async function unvote(u, id) {
   if (!rows.length) throw new HttpError(409, 'Голосование по этой инициативе закрыто, голос отменить нельзя');
   await db.remove('votes', `initiative_id=eq.${id}&phone=eq.${db.q(u.phone)}`);
   const r = await db.select('initiatives_v', `id=eq.${id}&select=votes`);
+  if (r[0].votes === rows[0].threshold) await notify.thresholdReached(rows[0], r[0].votes);
   return { ok: true, votes: r[0].votes };
 }
 
@@ -194,6 +197,7 @@ async function myEdit(u, id, b) {
   const patch = { title, category, address, description, threshold: CATEGORIES[category], moderation: 'pending', admin_comment: null };
   if (b.photo) patch.photo = validPhoto(b.photo);
   await db.update('initiatives', `id=eq.${id}`, patch);
+  await notify.resubmitted({ title }, u.phone);
   return { ok: true };
 }
 
@@ -224,9 +228,13 @@ async function adminSetStatus(id, b) {
     if (comment.length > 500) throw bad('Комментарий: до 500 символов');
     if (status === 'returned' && comment.length < 5) throw bad('Напишите, что нужно исправить (минимум 5 символов)');
     await db.update('initiatives', `id=eq.${id}`, { moderation: status, admin_comment: status === 'approved' ? null : (comment || null) });
+    if (status === 'approved') await notify.approved(i);
+    else if (status === 'returned') await notify.returned(i, comment);
+    else await notify.rejected(i, comment);
   } else if (status === 'sent') {
     if (i.moderation !== 'approved' || i.votes < i.threshold) throw bad('Порог голосов ещё не набран');
     await db.update('initiatives', `id=eq.${id}`, { status: 'sent' });
+    await notify.sent(id, i.title);
   } else if (status === 'resolved') {
     if (i.moderation !== 'approved') throw bad('Инициатива не опубликована');
     if (i.status === 'resolved') throw bad('Уже перенесено в «Итоги»');
@@ -239,6 +247,7 @@ async function adminSetStatus(id, b) {
     }
     await db.insert('results', { initiative_id: id, title: i.title, address: i.address, category: i.category, comment, before_photo: i.photo, after_photo: after }, 'return=minimal');
     await db.update('initiatives', `id=eq.${id}`, { status: 'resolved' });
+    await notify.resolved(id, i.title, comment);
   } else {
     throw bad('Неизвестный статус');
   }
@@ -275,6 +284,7 @@ async function adminList() {
 async function route(event) {
   const path = event.path.replace(/^\/(\.netlify\/functions\/api|api)/, '').replace(/\/+$/, '') || '/';
   const method = event.httpMethod;
+  notify.setBase(event);
   let body = {};
   if (event.body) { try { body = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString() : event.body); } catch (e) { throw bad('Некорректный JSON'); } }
   let m;
