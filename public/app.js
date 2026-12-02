@@ -850,8 +850,8 @@
     const lab = i.moderation === 'approved' ? [STATUSES[statusOf(i)].label, STATUSES[statusOf(i)].tone] : (MOD_LABELS[i.moderation] || ['', 'gray']);
     const note = i.adminComment && i.moderation !== 'approved'
       ? `<div class="mod-note"><b>${i.moderation === 'rejected' ? 'Причина отклонения' : 'Комментарий администратора'}:</b><br>${esc(i.adminComment)}</div>` : '';
-    const actions = (i.moderation === 'returned' || i.moderation === 'pending'
-      ? `<button class="btn primary" type="button" data-action="myedit" data-id="${id}">${i.moderation === 'returned' ? 'Исправить и отправить снова' : 'Изменить'}</button>` : '') +
+    const actions = (i.moderation === 'returned'
+      ? `<button class="btn primary" type="button" data-action="myedit" data-id="${id}">Исправить и отправить снова</button>` : '') +
       (i.moderation === 'approved' ? `<button class="btn" type="button" data-action="map" data-id="${id}">Посмотреть на карте</button>` : '');
     return `<article class="admin-card">
       <img src="${i.photo ? i.photo : ph(i.category)}" alt="">
@@ -861,6 +861,7 @@
         <p class="addr">${esc(i.address)}, г. Токмок</p>
         <p class="desc">${esc(i.description)}</p>
         ${note}
+        ${i.moderation === 'pending' ? '<p class="muted small">Заявка у администратора. Пока она на проверке, изменить её нельзя.</p>' : ''}
         <div class="admin-actions">${actions}</div>
       </div></article>`;
   }

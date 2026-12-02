@@ -185,7 +185,7 @@ async function myEdit(u, id, b) {
   if (!isUuid(id)) throw bad('Некорректный id');
   const rows = await db.select('initiatives', `id=eq.${id}&author_phone=eq.${db.q(u.phone)}&select=id,moderation`);
   if (!rows.length) throw new HttpError(404, 'Инициатива не найдена');
-  if (!['pending', 'returned'].includes(rows[0].moderation)) throw new HttpError(403, 'Эту инициативу уже нельзя редактировать');
+  if (rows[0].moderation !== 'returned') throw new HttpError(403, 'Редактировать можно только заявку, которую вернул администратор');
   const category = String(b.category || '');
   const title = String(b.title || '').trim();
   const description = String(b.description || '').trim();
