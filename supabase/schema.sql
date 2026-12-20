@@ -1,5 +1,3 @@
--- Мой Токмок: схема БД. Выполнить целиком в Supabase -> SQL Editor -> Run.
-
 create table if not exists tg_users (
   phone      text primary key,
   tg_id      bigint not null unique,

@@ -1,5 +1,4 @@
--- Миграция 2: комментарии модератора и возврат заявок на доработку.
--- Выполнить один раз в Supabase -> SQL Editor -> Run.
+-- комментарии админа и возврат заявок на доработу и все вроде да
 
 alter table initiatives add column if not exists admin_comment text;
 
