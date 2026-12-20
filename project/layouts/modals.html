@@ -1,0 +1,199 @@
+<!-- Вход -->
+<div class="modal-backdrop" id="modal-auth" hidden>
+  <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <div class="modal-head">
+      <h2 id="auth-title">Вход</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Закрыть">✕</button>
+    </div>
+
+    <!-- Шаг 1: номер -->
+    <div id="auth-step1">
+      <p class="muted small">Вход только по номеру телефона КР (+996). Код для входа придёт в Telegram-бот — это защита от спама и накруток голосов.</p>
+      <label class="field">Номер телефона
+        <input id="auth-phone" inputmode="tel" value="+996 " placeholder="+996 XXX XXX XXX" autocomplete="tel">
+      </label>
+      <p class="form-error" id="auth-error" role="alert"></p>
+      <button class="btn primary lg full" type="button" id="btn-getcode">Получить код</button>
+    </div>
+
+    <!-- Шаг 2: бот ещё не знает номер -->
+    <div id="auth-step2" hidden>
+      <div class="waiting">
+        <p><b>Сначала подключите бота</b></p>
+        <ol class="bot-steps">
+          <li>Откройте <a id="bot-link" href="https://t.me/tokmokBot" target="_blank" rel="noopener">@tokmokBot</a> и нажмите «Запустить»</li>
+          <li>Нажмите кнопку «📱 Поделиться номером»</li>
+          <li>Вернитесь сюда и нажмите «Получить код»</li>
+        </ol>
+      </div>
+      <p class="form-error" id="wait-error" role="alert"></p>
+      <button class="btn primary lg full" type="button" id="btn-retry">Получить код</button>
+      <p class="center"><button class="btn-link" type="button" data-auth-back>Назад</button></p>
+    </div>
+
+    <!-- Шаг 3: ввод кода -->
+    <div id="auth-step3" hidden>
+      <p class="muted small" id="code-hint">Мы отправили 6-значный код в Telegram.</p>
+      <label class="field">Код из Telegram
+        <input id="auth-code" class="code-input" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="one-time-code">
+      </label>
+      <p class="form-error" id="code-error" role="alert"></p>
+      <button class="btn primary lg full" type="button" id="btn-verify">Войти</button>
+      <p class="center">
+        <button class="btn-link" type="button" id="btn-resend">Отправить код ещё раз</button>
+        <button class="btn-link" type="button" data-auth-back>Назад</button>
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Карта: просмотр -->
+<div class="modal-backdrop" id="modal-mapview" hidden>
+  <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="mapview-title">
+    <div class="modal-head">
+      <h2 id="mapview-title">На карте</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Закрыть">✕</button>
+    </div>
+    <p class="muted small" id="mapview-addr"></p>
+    <div class="map-box" id="map-view"></div>
+  </div>
+</div>
+
+<!-- Карта: выбор точки -->
+<div class="modal-backdrop" id="modal-mappick" hidden>
+  <div class="modal modal-lg" role="dialog" aria-modal="true" aria-labelledby="mappick-title">
+    <div class="modal-head">
+      <h2 id="mappick-title">Укажите точку на карте</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Закрыть">✕</button>
+    </div>
+    <p class="muted small" id="mappick-hint">Кликните на карте место проблемы. Другие инициативы отмечены серым.</p>
+    <div class="addr-search">
+      <input id="addr-q" type="search" placeholder="Найти адрес, например: Ленина 112" autocomplete="off">
+      <button class="btn" type="button" id="addr-btn">Найти</button>
+    </div>
+    <div class="addr-results" id="addr-results" hidden></div>
+    <div class="map-box" id="map-pick"></div>
+    <div class="modal-actions">
+      <button class="btn" type="button" data-close>Отмена</button>
+      <button class="btn primary" type="button" id="btn-confirm-point" disabled>Подтвердить место</button>
+    </div>
+  </div>
+</div>
+
+<!-- Отмена голоса -->
+<div class="modal-backdrop" id="modal-unvote" hidden>
+  <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="unvote-title">
+    <div class="modal-head">
+      <h2 id="unvote-title">Отменить голос?</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Закрыть">✕</button>
+    </div>
+    <p class="muted small" id="unvote-name"></p>
+    <p class="small">Ваш голос будет снят с этой инициативы. Позже вы сможете поддержать её снова.</p>
+    <div class="modal-actions">
+      <button class="btn" type="button" data-close>Оставить голос</button>
+      <button class="btn danger" type="button" id="btn-unvote-ok">Отменить голос</button>
+    </div>
+  </div>
+</div>
+
+<!-- Комментарий модератора -->
+<div class="modal-backdrop" id="modal-mod" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mod-title">
+    <div class="modal-head">
+      <h2 id="mod-title">Вернуть на доработку</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Закрыть">✕</button>
+    </div>
+    <p class="muted small" id="mod-name"></p>
+    <label class="field" id="mod-label">Что нужно исправить
+      <textarea id="mod-comment" rows="4" maxlength="500" placeholder="Например: сделайте более чёткое фото, на нём не видно люк"></textarea>
+    </label>
+    <p class="form-error" id="mod-error" role="alert"></p>
+    <div class="modal-actions">
+      <button class="btn" type="button" data-close>Отмена</button>
+      <button class="btn primary" type="button" id="btn-mod-ok">Вернуть автору</button>
+    </div>
+  </div>
+</div>
+
+<!-- Исправление своей заявки -->
+<div class="modal-backdrop" id="modal-myedit" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="myedit-title">
+    <div class="modal-head">
+      <h2 id="myedit-title">Исправить инициативу</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Закрыть">✕</button>
+    </div>
+    <div class="mod-note" id="myedit-comment" hidden></div>
+    <label class="field">Категория
+      <select id="myedit-category"></select>
+    </label>
+    <label class="field">Заголовок
+      <input id="myedit-title" maxlength="80">
+    </label>
+    <label class="field">Описание
+      <textarea id="myedit-desc" rows="4" maxlength="600"></textarea>
+    </label>
+    <label class="field">Адрес
+      <input id="myedit-address" maxlength="120">
+    </label>
+    <div class="field">
+      <label for="myedit-photo">Фотография (выберите новую, чтобы заменить)</label>
+      <input type="file" id="myedit-photo" accept="image/*">
+      <img id="myedit-preview" class="photo-preview" alt="Текущее фото">
+    </div>
+    <p class="form-error" id="myedit-error" role="alert"></p>
+    <div class="modal-actions">
+      <button class="btn" type="button" data-close>Отмена</button>
+      <button class="btn primary" type="button" id="btn-myedit-ok">Отправить на проверку</button>
+    </div>
+  </div>
+</div>
+
+<!-- Редактирование инициативы (админ) -->
+<div class="modal-backdrop" id="modal-edit" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+    <div class="modal-head">
+      <h2 id="edit-title">Редактировать инициативу</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Закрыть">✕</button>
+    </div>
+    <label class="field">Категория
+      <select id="edit-category"></select>
+    </label>
+    <label class="field">Заголовок
+      <input id="edit-title-input" maxlength="80">
+    </label>
+    <label class="field">Описание
+      <textarea id="edit-desc" rows="5" maxlength="600"></textarea>
+    </label>
+    <label class="field">Адрес
+      <input id="edit-address" maxlength="120">
+    </label>
+    <p class="form-error" id="edit-error" role="alert"></p>
+    <div class="modal-actions">
+      <button class="btn" type="button" data-close>Отмена</button>
+      <button class="btn primary" type="button" id="btn-edit-ok">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- Перенос в Итоги -->
+<div class="modal-backdrop" id="modal-toresult" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="toresult-title">
+    <div class="modal-head">
+      <h2 id="toresult-title">Перенести в «Итоги»</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Закрыть">✕</button>
+    </div>
+    <p class="muted small" id="toresult-name"></p>
+    <label class="field">Что сделано
+      <textarea id="toresult-comment" rows="4" maxlength="400" placeholder="Например: заменили крышку люка, дорогу огородили"></textarea>
+    </label>
+    <div class="field">
+      <label for="toresult-photo">Фото «Стало» (необязательно)</label>
+      <input type="file" id="toresult-photo" accept="image/*">
+    </div>
+    <p class="form-error" id="toresult-error" role="alert"></p>
+    <div class="modal-actions">
+      <button class="btn" type="button" data-close>Отмена</button>
+      <button class="btn primary" type="button" id="btn-toresult-ok">Опубликовать в «Итогах»</button>
+    </div>
+  </div>
+</div>

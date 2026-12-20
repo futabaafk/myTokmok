@@ -2,7 +2,9 @@
 const crypto = require('crypto');
 
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
-const SUPER_ADMIN = process.env.SUPER_ADMIN_PHONE || '+996709163194';
+// Номер главного админа задаётся только переменной окружения SUPER_ADMIN_PHONE (в Netlify), в коде его нет.
+const SUPER_ADMIN = normalizePhone(process.env.SUPER_ADMIN_PHONE) || '';
+if (!SUPER_ADMIN) console.warn('SUPER_ADMIN_PHONE не задан: главного администратора нет');
 // Секрет для хэшей и заголовка вебхука выводится из токена бота — отдельных переменных не нужно.
 const SECRET = crypto.createHash('sha256').update('tokmok:' + TOKEN).digest('hex');
 const WEBHOOK_SECRET = SECRET.slice(0, 48);
@@ -12,6 +14,7 @@ const hmac = (s) => crypto.createHmac('sha256', SECRET).update(s).digest('hex');
 
 function normalizePhone(raw) {
   let d = String(raw || '').replace(/\D/g, '');
+  if (d.length === 10 && d[0] === '0') d = d.slice(1);
   if (d.length === 9) d = '996' + d;
   return d.length === 12 && d.startsWith('996') ? '+' + d : null;
 }

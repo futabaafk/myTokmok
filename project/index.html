@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мой Токмок — городские инициативы</title>
+<link rel="icon" type="image/svg+xml" href="media/images/logo.svg">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="styles/style.css">
+</head>
+<body>
+
+<div id="loadbar" class="loadbar" aria-hidden="true"></div>
+<div id="boot" class="boot" role="status">Загрузка…</div>
+
+<div data-include="layouts/header.html"></div>
+
+<main data-include="layouts/pages.html"></main>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<div data-include="layouts/modals.html"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="logic/api.js"></script>
+<script src="logic/validators.js"></script>
+<script src="logic/loader.js"></script>
+</body>
+</html>
